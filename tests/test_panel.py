@@ -260,6 +260,72 @@ def main():
         dlg.deleteLater()
 
     p.SetString("Backend", "account")
+
+    # =====================================================================
+    say("\n-- the projects folder: changed in Settings, opened with Folder --")
+    root = os.path.join(home, "projects")
+    moved = os.path.join(home, "other place", "CAD")
+    warned = []
+    real_warning = QtWidgets.QMessageBox.warning
+    QtWidgets.QMessageBox.warning = staticmethod(lambda *a, **k: warned.append(a[2]))
+    opened = []
+    real_open = QtGui.QDesktopServices.openUrl
+    QtGui.QDesktopServices.openUrl = staticmethod(lambda url: opened.append(url.toLocalFile()) or True)
+
+    def same(a, b):
+        return os.path.normcase(os.path.normpath(a)) == os.path.normcase(os.path.normpath(b))
+
+    try:
+        dlg = SettingsDialog()
+        check("Settings shows the projects folder in use as text", same(dlg.projects.text(), root), dlg.projects.text())
+        dlg.projects.setText("CAD")
+        dlg._save()
+        check("a folder name that is no full path is refused with a message, and nothing is saved",
+              len(warned) == 1 and dlg.result() != QtWidgets.QDialog.Accepted
+              and same(p.GetString("ProjectsDir", ""), root), str(warned))
+        dlg.projects.setText(moved)
+        dlg._save()
+        check("another folder is saved with OK, and it is made",
+              dlg.result() == QtWidgets.QDialog.Accepted and same(paths.projects_root(), moved)
+              and os.path.isdir(moved), paths.projects_root())
+        dlg.deleteLater()
+
+        pan = new_panel()
+        check("a projects folder with no project: the panel has none and says where it looked",
+              pan.project is None and any(os.path.normpath(moved) in t for t in kinds(pan, "note")),
+              str(pan.entries))
+        pan._open_folder()
+        check("Folder with no project opens the projects folder", len(opened) == 1 and same(opened[0], moved),
+              str(opened))
+        shutil.rmtree(moved)
+        pan._open_folder()
+        check("Folder makes a projects folder that is not there yet", len(opened) == 2 and os.path.isdir(moved))
+
+        dlg = SettingsDialog()
+        dlg.projects.setText("")
+        dlg._save()
+        check("an empty field means the standard folder",
+              p.GetString("ProjectsDir", "") == "" and same(paths.projects_root(), paths.standard_projects_root()),
+              paths.projects_root())
+        dlg.deleteLater()
+        shutil.rmtree(paths.standard_projects_root(), ignore_errors=True)     # in the test's own home
+
+        p.SetString("ProjectsDir", root)
+        pan._fill_projects()
+        del opened[:]
+        pan._open_folder()
+        check("back in the folder with projects: the panel has one, and Folder opens it",
+              pan.project and same(pan.project, project) and len(opened) == 1 and same(opened[0], project),
+              str((pan.project, opened)))
+        shutil.move(project, project + "-away")
+        pan._open_folder()
+        check("Folder for a project that was deleted says so and opens nothing",
+              len(opened) == 1 and "not there any more" in kinds(pan, "error")[-1], str(pan.entries[-1]))
+        shutil.move(project + "-away", project)
+    finally:
+        QtWidgets.QMessageBox.warning = real_warning
+        QtGui.QDesktopServices.openUrl = real_open
+        p.SetString("ProjectsDir", root)
     dlg = SettingsDialog()
     see = lambda w: w.isVisibleTo(dlg)
     labels = [dlg.radios[b].text() for b in ("account", "apikey", "local", "custom")]

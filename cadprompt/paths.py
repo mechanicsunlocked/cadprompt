@@ -61,9 +61,15 @@ def find_tool(name):
 
 
 def projects_root():
-    custom = params().GetString("ProjectsDir", "")
+    """The folder that holds the projects: the one from Settings, or the standard one."""
+    custom = params().GetString("ProjectsDir", "").strip()
     if custom:
-        return custom
+        return os.path.normpath(os.path.expanduser(custom))
+    return standard_projects_root()
+
+
+def standard_projects_root():
+    """The projects folder of a user who chose none in Settings."""
     omarchy = os.path.join(HOME, "Work", "CAD")   # shared with the Omarchy launcher
     if os.path.isdir(omarchy):
         return omarchy

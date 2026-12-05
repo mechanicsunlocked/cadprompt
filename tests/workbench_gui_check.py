@@ -222,8 +222,9 @@ def main():
           dock_shown() and isinstance(dock.widget(), panel.Panel) and panel._dock is dock)
     if dock is None:
         return
+    # the note: a new settings folder has no project, and the panel says where it looked
     check("(setup) the panel made no connection: it waits for a server address",
-          [k for k, _ in dock.widget().entries] == ["setup"] and dock.widget().claude is None
+          [k for k, _ in dock.widget().entries] == ["note", "setup"] and dock.widget().claude is None
           and not dock.widget()._running(), str(dock.widget().entries))
     from cadprompt import bridge
     check("the open panel listens on no port: the server for Claude Code is not started, not even loaded",

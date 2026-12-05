@@ -257,7 +257,7 @@ class Panel(QtWidgets.QWidget):
         self.combo.activated.connect(self._on_project_picked)
         row.addWidget(self.combo, 1)
         folder = QtWidgets.QToolButton(text="Folder")
-        folder.setToolTip("Open the project folder")
+        folder.setToolTip("Open the folder of this project. With no project yet: the projects folder.")
         folder.clicked.connect(self._open_folder)
         row.addWidget(folder)
         gear = QtWidgets.QToolButton(text="Settings")
@@ -525,6 +525,10 @@ class Panel(QtWidgets.QWidget):
             self._select(names[0], open_model=False)
         else:
             self.combo.setCurrentIndex(0)
+            self.project = None       # Settings can change the projects folder to one with no project
+            self.entries = [e for e in self.entries if e[0] != "note"]
+            self._add("note", f"No project yet in `{paths.projects_root()}`. Make one with **{NEW}** in the list "
+                              "above, or choose another projects folder in Settings.")
 
     def _on_project_picked(self, i):
         name = self.combo.itemText(i)
@@ -703,8 +707,18 @@ class Panel(QtWidgets.QWidget):
             self._add("note", "New conversation.")
 
     def _open_folder(self):
-        if self.project:
-            QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(self.project))
+        """Show the folder of the project; with no project yet, the folder that holds the projects."""
+        folder = self.project or paths.projects_root()
+        try:
+            if not self.project:
+                os.makedirs(folder, exist_ok=True)       # a new installation: the folder is not there yet
+            elif not os.path.isdir(folder):
+                raise OSError("the folder is not there any more")
+        except OSError as e:
+            self._add("error", f"Could not open `{folder}`: {e}. Settings has the projects folder.")
+            return
+        if not QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(folder)):
+            self._add("error", f"The file manager of this computer did not open `{folder}`.")
 
     def _add_refs(self):
         if not self.project:

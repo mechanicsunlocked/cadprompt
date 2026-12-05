@@ -2,6 +2,7 @@
 code runs without a question, which services may get data (Privacy), and whether good
 requests are kept as training data in the project."""
 
+import os
 import threading
 import time
 import urllib.error
@@ -37,6 +38,8 @@ EFFORT_HINT = ("How long Claude thinks before each step. Measured for a plate wi
                "a mistake and needed a second try; medium did not.")
 TECHDRAW = "Also show the drawing tools in the TechDraw workbench"
 NOT_ALLOWED = "Nothing was sent: you did not allow this service. Press Find models again to be asked again."
+PROJECTS_HINT = ("All projects are kept in this folder: each project is a folder in it, with its models, "
+                 "references and drawings. Empty: the standard folder.")
 PRIVACY_NONE = "No service outside this computer is allowed yet. CADprompt asks before it sends anything."
 PRIVACY_HERE = "A model server on this computer needs no permission: nothing leaves the computer."
 
@@ -130,9 +133,12 @@ class SettingsDialog(QtWidgets.QDialog):
 
         form = QtWidgets.QFormLayout()
         row = QtWidgets.QHBoxLayout()
-        self.projects = QtWidgets.QLineEdit(p.GetString("ProjectsDir", ""))
-        self.projects.setPlaceholderText(paths.projects_root())
+        # the folder in use is shown as text, not as a grey hint: it can be read, copied and changed
+        self.projects = QtWidgets.QLineEdit(paths.projects_root())
+        self.projects.setPlaceholderText(paths.standard_projects_root())
+        self.projects.setToolTip(PROJECTS_HINT)
         browse = QtWidgets.QPushButton("Browse…")
+        browse.setAutoDefault(False)
         browse.clicked.connect(self._browse)
         row.addWidget(self.projects, 1)
         row.addWidget(browse)
@@ -374,9 +380,14 @@ class SettingsDialog(QtWidgets.QDialog):
         self.adjustSize()
 
     def _browse(self):
-        d = QtWidgets.QFileDialog.getExistingDirectory(self, "Projects folder", paths.projects_root())
+        d = QtWidgets.QFileDialog.getExistingDirectory(self, "Projects folder", self.projects_folder())
         if d:
-            self.projects.setText(d)
+            self.projects.setText(os.path.normpath(d))
+
+    def projects_folder(self):
+        """The folder in the field as a full path; the standard folder when the field is empty."""
+        text = self.projects.text().strip()
+        return os.path.normpath(os.path.expanduser(text)) if text else paths.standard_projects_root()
 
     def _key_fits(self):
         """The saved key is for the saved address. It must not go to another server."""
@@ -462,6 +473,14 @@ class SettingsDialog(QtWidgets.QDialog):
         super().done(result)
 
     def _save(self):
+        folder = self.projects_folder()
+        try:
+            if not os.path.isabs(folder):
+                raise OSError("give the full path, for example " + paths.standard_projects_root())
+            os.makedirs(folder, exist_ok=True)      # made now: a folder that cannot be made is said here
+        except OSError as e:
+            QtWidgets.QMessageBox.warning(self, "CADprompt", f"Could not use the projects folder {folder}: {e}")
+            return
         if not self._key_fits() and not self.local_key.typed():
             self.local_key.remove = True     # new server, no new key: the old key does not go there
         try:
@@ -472,7 +491,8 @@ class SettingsDialog(QtWidgets.QDialog):
             QtWidgets.QMessageBox.warning(self, "CADprompt", f"Could not save the key: {e}")
             return
         p = paths.params()
-        p.SetString("ProjectsDir", self.projects.text().strip())
+        # the standard folder is saved as "no choice": it stays the standard one of every computer
+        p.SetString("ProjectsDir", "" if folder == paths.standard_projects_root() else folder)
         p.SetString("Backend", self.backend())
         p.SetString("LocalUrl", self.local_url.text().strip())
         p.SetString("LocalModel", self.local_model.currentText().strip())

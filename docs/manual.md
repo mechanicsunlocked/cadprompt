@@ -54,7 +54,11 @@ works at once: Claude Code is stopped when it is at work for that service.
 ## Using it
 
 - **Project**: a folder with `model/`, `refs/` and `drawings/`. Pick one or make a
-  new one at the top of the panel.
+  new one at the top of the panel. **Folder** opens it in the file manager.
+- **Projects folder**: all projects are in one folder. **Settings → Projects
+  folder** shows it and changes it, for example to a folder that is synced to
+  your other computers. Projects are not moved: the panel lists the projects
+  that are in the folder you choose.
 - **Build / Teach**: Build makes the whole part. Teach goes one feature at a time
   and says which tool a person would use and why.
 - **An assembly, or a build from photos** (Claude account): Claude first
