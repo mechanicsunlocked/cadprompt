@@ -72,7 +72,8 @@ class Templates(unittest.TestCase):
         count = 0
         for folder, _dirs, files in os.walk(ISO):
             for f in files:
-                if not f.endswith(".svg") or "titleblocks" in folder:
+                # a title block alone is no sheet: ISO/titleblocks, and since FreeCAD 26.3 localized/pl/titleblock
+                if not f.endswith(".svg") or "titleblock" in os.path.relpath(folder, ISO):
                     continue
                 t = D.read_template(os.path.join(folder, f))
                 count += 1
